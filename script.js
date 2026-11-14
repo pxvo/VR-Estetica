@@ -272,7 +272,7 @@ function setupBookingSystem() {
       }
 
       const message = `Olá, Vanessa Feitosa Estética! Gostaria de confirmar meu pré-agendamento:\n\n*Protocolo:* ${protocol}\n*Paciente:* ${name}\n*Procedimento:* ${proc.name} (${proc.price})\n*Data/Hora:* ${formattedDate} às ${selectedTime}${notes ? `\n*Obs:* ${notes}` : ''}`;
-      document.getElementById('whatsapp-confirm-btn').href = `https://wa.me/5595991468813?text=${encodeURIComponent(message)}`;
+      document.getElementById('whatsapp-confirm-btn').href = `https://wa.me/5595991694380?text=${encodeURIComponent(message)}`;
 
       document.getElementById('ticket-placeholder').classList.add('hidden');
       document.getElementById('ticket-result').classList.remove('hidden');
