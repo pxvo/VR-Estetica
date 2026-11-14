@@ -1,0 +1,13 @@
+/* Estilo para o horário selecionado pelo cliente */
+.time-btn.active {
+  background-color: #C5A467;
+  color: #0D0E0D;
+  border-color: #C5A467;
+  font-weight: 700;
+}
+
+/* Deixa o ícone do calendário visível em harmonia com o tema escuro */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+}
