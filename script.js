@@ -10,20 +10,19 @@ const firebaseConfig = {
   appId: "1:158508904181:web:d5741239eb983fc795fbc"
 };
 
-// Inicializa o Firebase
 if (!firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
 const db = firebase.firestore();
 
-// Catálogo de procedimentos (pode ser alterado no painel admin)
+// Catálogo de procedimentos
 let proceduresData = JSON.parse(localStorage.getItem('vf_procedures')) || [
-  { id: 'botox', category: 'Facial', name: 'Toxina Botulínica (Botox)', duration: '40 min', price: 'R$ 890,00', description: 'Suavização de linhas de expressão.' },
-  { id: 'labios', category: 'Facial', name: 'Preenchimento Labial', duration: '50 min', price: 'R$ 1.150,00', description: 'Contorno, hidratação profunda e volume.' },
-  { id: 'perfil', category: 'Harmonização', name: 'Perfiloplastia (Três Pontos)', duration: '60 min', price: 'R$ 2.400,00', description: 'Alinhamento estratégico entre nariz, lábio e queixo.' },
-  { id: 'gluteo', category: 'Corporal', name: 'Protocolo Glúteo Max', duration: '50 min', price: 'R$ 650,00', description: 'Bioestimulação e firmeza para contorno glúteo.' },
-  { id: 'emagrecimento', category: 'Corporal', name: 'Emagrecimento Saudável', duration: '45 min', price: 'R$ 480,00', description: 'Redução de medidas e metabolismo ativo.' },
-  { id: 'mentoria', category: 'Profissional', name: 'Mentoria VIP Presencial', duration: '4 horas', price: 'R$ 1.800,00', description: 'Capacitação prática exclusiva.' }
+  { id: 'botox', category: 'Facial', name: 'Toxina Botulínica (Botox)', duration: '40 min', price: 'R$ 890,00', description: 'Suavização de linhas de expressão.', active: true },
+  { id: 'labios', category: 'Facial', name: 'Preenchimento Labial', duration: '50 min', price: 'R$ 1.150,00', description: 'Contorno, hidratação profunda e volume.', active: true },
+  { id: 'perfil', category: 'Harmonização', name: 'Perfiloplastia (Três Pontos)', duration: '60 min', price: 'R$ 2.400,00', description: 'Alinhamento estratégico entre nariz, lábio e queixo.', active: true },
+  { id: 'gluteo', category: 'Corporal', name: 'Protocolo Glúteo Max', duration: '50 min', price: 'R$ 650,00', description: 'Bioestimulação e firmeza para contorno glúteo.', active: true },
+  { id: 'emagrecimento', category: 'Corporal', name: 'Emagrecimento Saudável', duration: '45 min', price: 'R$ 480,00', description: 'Redução de medidas e metabolismo ativo.', active: true },
+  { id: 'mentoria', category: 'Profissional', name: 'Mentoria VIP Presencial', duration: '4 horas', price: 'R$ 1.800,00', description: 'Capacitação prática exclusiva.', active: true }
 ];
 
 const googleReviewsData = [
@@ -43,9 +42,16 @@ function renderProcedures() {
   grid.innerHTML = '';
   select.innerHTML = '<option value="" disabled selected>Selecione o procedimento...</option>';
 
-  proceduresData.forEach(proc => {
+  const activeProcedures = proceduresData.filter(p => p.active !== false);
+
+  if (activeProcedures.length === 0) {
+    grid.innerHTML = '<p class="col-span-full text-center text-sm text-neutral-500 py-10">Nenhum procedimento disponível no momento.</p>';
+    return;
+  }
+
+  activeProcedures.forEach(proc => {
     const card = document.createElement('div');
-    card.className = 'group bg-cream hover:bg-obsidian border border-neutral-200/90 hover:border-gold/50 rounded-2xl p-7 transition-all duration-300 flex flex-col justify-between';
+    card.className = 'group bg-cream hover:bg-obsidian border border-neutral-200/90 hover:border-gold/50 rounded-2xl p-7 transition-all duration-300 flex flex-col justify-between shadow-xs';
     card.innerHTML = `
       <div>
         <div class="flex items-center justify-between mb-4">
@@ -57,10 +63,10 @@ function renderProcedures() {
       </div>
       <div class="mt-6 pt-5 border-t border-neutral-200 group-hover:border-white/10 flex items-center justify-between">
         <div>
-          <span class="block text-[11px] uppercase tracking-wider text-neutral-400">Valor Demo</span>
+          <span class="block text-[11px] uppercase tracking-wider text-neutral-400">Valor Ref.</span>
           <span class="font-serif text-2xl font-bold text-neutral-900 group-hover:text-gold">${proc.price}</span>
         </div>
-        <button type="button" onclick="selectProcedureForBooking('${proc.id}')" class="px-4 py-2 rounded-full bg-white group-hover:bg-gold text-neutral-900 text-xs font-semibold border border-neutral-200">Agendar →</button>
+        <button type="button" onclick="selectProcedureForBooking('${proc.id}')" class="px-4 py-2 rounded-full bg-white group-hover:bg-gold text-neutral-900 text-xs font-semibold border border-neutral-200 transition-colors">Agendar →</button>
       </div>
     `;
     grid.appendChild(card);
@@ -108,9 +114,9 @@ function selectProcedureForBooking(procId) {
   }
 }
 
-// ---------------------------------------------------------------------------
+// ============================================================================
 // GESTÃO EM TEMPO REAL COM FIREBASE FIRESTORE
-// ---------------------------------------------------------------------------
+// ============================================================================
 function getBookedSlotsForDate(dateStr, callback) {
   db.collection("agendamentos")
     .where("dateRaw", "==", dateStr)
@@ -130,7 +136,6 @@ function getBookedSlotsForDate(dateStr, callback) {
 
 function saveBookedSlot(dateStr, timeStr, appointmentData) {
   appointmentData.dateRaw = dateStr;
-
   db.collection("agendamentos")
     .add(appointmentData)
     .then(() => {
@@ -259,15 +264,15 @@ function setupBookingSystem() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// FUNÇÕES DO PAINEL ADMIN (BUSCANDO DO FIREBASE)
-// ---------------------------------------------------------------------------
+// ============================================================================
+// PAINEL ADMIN: GESTÃO DE AGENDAMENTOS E CATÁLOGO
+// ============================================================================
 function loadAdminData() {
   const listContainer = document.getElementById('admin-appointments-list');
   const procContainer = document.getElementById('admin-procedures-list');
   if (!listContainer) return;
 
-  listContainer.innerHTML = '<p class="text-xs text-neutral-400">Carregando agendamentos da nuvem...</p>';
+  listContainer.innerHTML = '<p class="text-xs text-neutral-400 text-center py-6">Carregando agendamentos da nuvem...</p>';
 
   db.collection("agendamentos")
     .orderBy("timestamp", "desc")
@@ -275,21 +280,23 @@ function loadAdminData() {
     .then((querySnapshot) => {
       listContainer.innerHTML = '';
       if (querySnapshot.empty) {
-        listContainer.innerHTML = '<p class="text-xs text-neutral-400">Nenhum agendamento registrado ainda.</p>';
+        listContainer.innerHTML = '<p class="text-xs text-neutral-400 text-center py-6">Nenhum agendamento registrado ainda.</p>';
         return;
       }
 
       querySnapshot.forEach((doc) => {
         const app = doc.data();
+        const docId = doc.id; // ID único do documento no Firestore
         const div = document.createElement('div');
-        div.className = 'bg-neutral-900 border border-neutral-700 p-4 rounded-xl text-xs space-y-1';
+        div.className = 'bg-obsidian border border-white/10 p-4 rounded-2xl text-xs space-y-2';
         div.innerHTML = `
-          <div class="flex justify-between font-bold text-amber-400"><span>${app.protocol}</span><span>${app.date} às ${app.time}</span></div>
+          <div class="flex justify-between font-bold text-gold"><span>${app.protocol}</span><span>${app.date} às ${app.time}</span></div>
           <p class="text-white font-medium">Paciente: ${app.name} (${app.phone})</p>
           <p class="text-neutral-300">Procedimento: ${app.procedure} - <strong class="text-emerald-400">${app.price}</strong></p>
           ${app.notes ? `<p class="text-neutral-400 italic">Obs: ${app.notes}</p>` : ''}
-          <div class="pt-2">
-            <a href="https://wa.me/55${app.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${app.name}, aqui é da Vanessa Feitosa Estética! Recebemos seu agendamento (${app.protocol}) para ${app.date} às ${app.time}.`)}" target="_blank" class="inline-block px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-medium">Chamar no WhatsApp 💬</a>
+          <div class="pt-2 flex flex-wrap items-center gap-2">
+            <a href="https://wa.me/55${app.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${app.name}, aqui é da Vanessa Feitosa Estética! Recebemos seu agendamento (${app.protocol}) para ${app.date} às ${app.time}.`)}" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition-colors">Chamar no WhatsApp 💬</a>
+            <button onclick="finalizeAppointment('${docId}')" class="px-3 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 rounded-xl font-semibold transition-colors">✓ Finalizar Atendimento</button>
           </div>
         `;
         listContainer.appendChild(div);
@@ -297,33 +304,102 @@ function loadAdminData() {
     })
     .catch((error) => {
       console.error("Erro ao carregar agendamentos admin: ", error);
-      listContainer.innerHTML = '<p class="text-xs text-red-400">Erro ao carregar agendamentos.</p>';
+      listContainer.innerHTML = '<p class="text-xs text-red-400 text-center py-6">Erro ao carregar agendamentos.</p>';
     });
 
   if (procContainer) {
     procContainer.innerHTML = '';
     proceduresData.forEach((proc, index) => {
+      const isActive = proc.active !== false;
       const div = document.createElement('div');
-      div.className = 'bg-neutral-900 border border-neutral-700 p-3 rounded-xl flex items-center justify-between text-xs';
+      div.className = `bg-obsidian border ${isActive ? 'border-white/10' : 'border-red-500/40 opacity-70'} p-4 rounded-2xl flex flex-col justify-between text-xs space-y-3`;
       div.innerHTML = `
         <div>
-          <p class="font-bold text-white">${proc.name}</p>
-          <p class="text-amber-400 font-semibold">${proc.price}</p>
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full bg-white/5 text-gold text-[10px] font-semibold">${proc.category} • ⏱ ${proc.duration}</span>
+            <span class="text-[10px] font-bold ${isActive ? 'text-emerald-400' : 'text-red-400'}">${isActive ? '● Ativo no Site' : '✕ Oculto (Sem Estoque)'}</span>
+          </div>
+          <p class="font-serif text-lg font-bold text-white mt-2">${proc.name}</p>
+          <p class="text-neutral-400 text-[11px] mt-1 line-clamp-2">${proc.description}</p>
         </div>
-        <input type="text" id="price-${index}" value="${proc.price}" class="w-24 px-2 py-1 bg-neutral-800 border border-neutral-600 text-white rounded text-right">
-        <button onclick="updatePrice(${index})" class="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded font-medium">Atualizar</button>
+
+        <div class="space-y-2 pt-2 border-t border-white/10">
+          <div class="flex items-center justify-between">
+            <span class="text-neutral-400 font-semibold">Valor (R$):</span>
+            <input type="text" id="price-${index}" value="${proc.price}" class="w-24 px-2.5 py-1 bg-charcoal border border-white/15 text-white rounded-lg text-right font-bold text-xs">
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button onclick="updatePrice(${index})" class="flex-1 py-2 bg-charcoal hover:bg-neutral-800 text-white border border-white/15 rounded-xl font-semibold transition-colors">Atualizar Preço</button>
+            <button onclick="toggleProcedureStatus(${index})" class="px-3 py-2 ${isActive ? 'bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30' : 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30'} rounded-xl font-semibold transition-colors">
+              ${isActive ? 'Ocultar' : 'Ativar'}
+            </button>
+            <button onclick="deleteProcedure(${index})" class="px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 rounded-xl font-semibold transition-colors" title="Excluir definitivo">🗑</button>
+          </div>
+        </div>
       `;
       procContainer.appendChild(div);
     });
   }
 }
 
+// Finalizar/Deletar agendamento atendido
+function finalizeAppointment(docId) {
+  if (confirm("Deseja finalizar este atendimento? O agendamento será concluído e o horário ficará liberado novamente.")) {
+    db.collection("agendamentos").doc(docId).delete()
+      .then(() => {
+        alert("Atendimento finalizado com sucesso!");
+        loadAdminData();
+      })
+      .catch((error) => {
+        console.error("Erro ao finalizar agendamento: ", error);
+        alert("Erro ao finalizar atendimento.");
+      });
+}
+}
+
+// Criar novo procedimento pelo painel admin
+function handleCreateProcedure(e) {
+  e.preventDefault();
+  const name = document.getElementById('np-name').value.trim();
+  const category = document.getElementById('np-category').value;
+  const duration = document.getElementById('np-duration').value.trim();
+  const price = document.getElementById('np-price').value.trim();
+  const description = document.getElementById('np-desc').value.trim();
+  const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, '-');
+
+  const newProc = { id, category, name, duration, price, description, active: true };
+  proceduresData.push(newProc);
+  localStorage.setItem('vf_procedures', JSON.stringify(proceduresData));
+
+  document.getElementById('new-procedure-form').reset();
+  alert('Procedimento criado e publicado no site com sucesso!');
+  loadAdminData();
+}
+
+// Atualizar preço
 function updatePrice(index) {
   const newPrice = document.getElementById(`price-${index}`).value;
   proceduresData[index].price = newPrice;
   localStorage.setItem('vf_procedures', JSON.stringify(proceduresData));
   alert('Preço atualizado com sucesso!');
   loadAdminData();
+}
+
+// Ocultar temporariamente (estoque) ou Ativar
+function toggleProcedureStatus(index) {
+  const current = proceduresData[index].active !== false;
+  proceduresData[index].active = !current;
+  localStorage.setItem('vf_procedures', JSON.stringify(proceduresData));
+  loadAdminData();
+}
+
+// Excluir procedimento
+function deleteProcedure(index) {
+  if (confirm(`Tem certeza que deseja excluir permanentemente o procedimento "${proceduresData[index].name}"?`)) {
+    proceduresData.splice(index, 1);
+    localStorage.setItem('vf_procedures', JSON.stringify(proceduresData));
+    loadAdminData();
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
