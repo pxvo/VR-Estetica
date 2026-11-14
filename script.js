@@ -115,8 +115,13 @@ function selectProcedureForBooking(procId) {
 }
 
 // ============================================================================
-// GESTÃO EM TEMPO REAL COM FIREBASE FIRESTORE
+// GESTÃO DE HORÁRIOS, BLOQUEIOS E FIREBASE
 // ============================================================================
+function getBlockedSlotsForDate(dateStr) {
+  let blocked = JSON.parse(localStorage.getItem('vf_blocked_slots')) || {};
+  return blocked[dateStr] || [];
+}
+
 function getBookedSlotsForDate(dateStr, callback) {
   db.collection("agendamentos")
     .where("dateRaw", "==", dateStr)
@@ -153,21 +158,40 @@ function renderTimeSlots(selectedDate) {
   container.innerHTML = '<p class="col-span-full text-xs text-neutral-400">Verificando horários disponíveis...</p>';
   document.getElementById('selected-time').value = '';
 
-  const allSlots = ['08:00', '09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00'];
+  // Verifica se é domingo (0 = Domingo) -> Domingo é folga geral
+  const dateObj = new Date(selectedDate + 'T00:00:00');
+  const dayOfWeek = dateObj.getDay();
+  if (dayOfWeek === 0) {
+    container.innerHTML = '<p class="col-span-full text-xs text-amber-400 font-semibold">Domingo: Clínica fechada (Folga).</p>';
+    return;
+  }
+
+  // Verifica se a data inteira está bloqueada (folga cadastrada pela admin)
+  const blockedList = getBlockedSlotsForDate(selectedDate);
+  if (blockedList.includes('FULL')) {
+    container.innerHTML = '<p class="col-span-full text-xs text-red-400 font-semibold">Data bloqueada pela administração (Folga).</p>';
+    return;
+  }
+
+  // Grade oficial: 09h-12h e 14h-19h
+  const morningSlots = ['09:00', '10:00', '11:00'];
+  const afternoonSlots = ['14:00', '15:00', '16:00', '17:00', '18:00'];
+  const allSlots = [...morningSlots, ...afternoonSlots];
   
   getBookedSlotsForDate(selectedDate, (bookedSlots) => {
     container.innerHTML = '';
 
     allSlots.forEach(time => {
       const isBooked = bookedSlots.includes(time);
+      const isBlocked = blockedList.includes(time);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.time = time;
 
-      if (isBooked) {
+      if (isBooked || isBlocked) {
         btn.className = 'py-2 rounded-lg border border-neutral-800 bg-neutral-900/50 text-neutral-600 text-xs font-medium cursor-not-allowed line-through';
         btn.disabled = true;
-        btn.title = 'Horário já reservado por outra paciente';
+        btn.title = isBlocked ? 'Horário bloqueado pela administração' : 'Horário já reservado';
         btn.textContent = time;
       } else {
         btn.className = 'time-btn py-2 rounded-lg border border-white/15 bg-obsidian text-xs font-medium hover:border-gold transition-colors text-white';
@@ -265,7 +289,7 @@ function setupBookingSystem() {
 }
 
 // ============================================================================
-// PAINEL ADMIN: GESTÃO DE AGENDAMENTOS E CATÁLOGO
+// PAINEL ADMIN: RELATÓRIOS, AGENDAMENTOS E BLOQUEIOS
 // ============================================================================
 function loadAdminData() {
   const listContainer = document.getElementById('admin-appointments-list');
@@ -279,14 +303,34 @@ function loadAdminData() {
     .get()
     .then((querySnapshot) => {
       listContainer.innerHTML = '';
+      
+      let totalAppointments = 0;
+      let totalRevenue = 0;
+      let procedureCounts = {};
+
       if (querySnapshot.empty) {
-        listContainer.innerHTML = '<p class="text-xs text-neutral-400 text-center py-6">Nenhum agendamento registrado ainda.</p>';
+        listContainer.innerHTML = '<p class="text-xs text-neutral-400 text-center py-6">Nenhum agendamento registrado na fila.</p>';
+        updateAdminStats(0, 0, 'Nenhum');
+        renderAdminCatalog(procContainer);
         return;
       }
 
       querySnapshot.forEach((doc) => {
+        totalAppointments++;
         const app = doc.data();
-        const docId = doc.id; // ID único do documento no Firestore
+        const docId = doc.id;
+
+        // Calcula faturamento estimado (converte "R$ 890,00" para número)
+        if (app.price) {
+          let numPrice = parseFloat(app.price.replace('R$', '').replace(/\./g, '').replace(',', '.').trim()) || 0;
+          totalRevenue += numPrice;
+        }
+
+        // Conta procedimento mais pedido
+        if (app.procedure) {
+          procedureCounts[app.procedure] = (procedureCounts[app.procedure] || 0) + 1;
+        }
+
         const div = document.createElement('div');
         div.className = 'bg-obsidian border border-white/10 p-4 rounded-2xl text-xs space-y-2';
         div.innerHTML = `
@@ -296,50 +340,105 @@ function loadAdminData() {
           ${app.notes ? `<p class="text-neutral-400 italic">Obs: ${app.notes}</p>` : ''}
           <div class="pt-2 flex flex-wrap items-center gap-2">
             <a href="https://wa.me/55${app.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${app.name}, aqui é da Vanessa Feitosa Estética! Recebemos seu agendamento (${app.protocol}) para ${app.date} às ${app.time}.`)}" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition-colors">Chamar no WhatsApp 💬</a>
+            <a href="https://wa.me/55${app.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${app.name}! Passando para confirmar seu agendamento (${app.procedure}) na Vanessa Feitosa Estética para ${app.date} às ${app.time}. Confirma presença? ✨`)}" target="_blank" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-semibold transition-colors">Confirmar Presença 📱</a>
             <button onclick="finalizeAppointment('${docId}')" class="px-3 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 rounded-xl font-semibold transition-colors">✓ Finalizar Atendimento</button>
           </div>
         `;
         listContainer.appendChild(div);
       });
+
+      // Descobre procedimento destaque
+      let topProcedure = 'Nenhum';
+      let maxCount = 0;
+      for (let proc in procedureCounts) {
+        if (procedureCounts[proc] > maxCount) {
+          maxCount = procedureCounts[proc];
+          topProcedure = proc;
+        }
+      }
+
+      updateAdminStats(totalAppointments, totalRevenue, topProcedure);
+      renderAdminCatalog(procContainer);
+
     })
     .catch((error) => {
       console.error("Erro ao carregar agendamentos admin: ", error);
       listContainer.innerHTML = '<p class="text-xs text-red-400 text-center py-6">Erro ao carregar agendamentos.</p>';
     });
+}
 
-  if (procContainer) {
-    procContainer.innerHTML = '';
-    proceduresData.forEach((proc, index) => {
-      const isActive = proc.active !== false;
-      const div = document.createElement('div');
-      div.className = `bg-obsidian border ${isActive ? 'border-white/10' : 'border-red-500/40 opacity-70'} p-4 rounded-2xl flex flex-col justify-between text-xs space-y-3`;
-      div.innerHTML = `
-        <div>
-          <div class="flex items-center justify-between">
-            <span class="px-2.5 py-0.5 rounded-full bg-white/5 text-gold text-[10px] font-semibold">${proc.category} • ⏱ ${proc.duration}</span>
-            <span class="text-[10px] font-bold ${isActive ? 'text-emerald-400' : 'text-red-400'}">${isActive ? '● Ativo no Site' : '✕ Oculto (Sem Estoque)'}</span>
-          </div>
-          <p class="font-serif text-lg font-bold text-white mt-2">${proc.name}</p>
-          <p class="text-neutral-400 text-[11px] mt-1 line-clamp-2">${proc.description}</p>
-        </div>
+function updateAdminStats(total, revenue, topProc) {
+  const elTotal = document.getElementById('stat-total-appointments');
+  const elRev = document.getElementById('stat-estimated-revenue');
+  const elTop = document.getElementById('stat-top-procedure');
 
-        <div class="space-y-2 pt-2 border-t border-white/10">
-          <div class="flex items-center justify-between">
-            <span class="text-neutral-400 font-semibold">Valor (R$):</span>
-            <input type="text" id="price-${index}" value="${proc.price}" class="w-24 px-2.5 py-1 bg-charcoal border border-white/15 text-white rounded-lg text-right font-bold text-xs">
-          </div>
-          <div class="flex items-center gap-2 pt-1">
-            <button onclick="updatePrice(${index})" class="flex-1 py-2 bg-charcoal hover:bg-neutral-800 text-white border border-white/15 rounded-xl font-semibold transition-colors">Atualizar Preço</button>
-            <button onclick="toggleProcedureStatus(${index})" class="px-3 py-2 ${isActive ? 'bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30' : 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30'} rounded-xl font-semibold transition-colors">
-              ${isActive ? 'Ocultar' : 'Ativar'}
-            </button>
-            <button onclick="deleteProcedure(${index})" class="px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 rounded-xl font-semibold transition-colors" title="Excluir definitivo">🗑</button>
-          </div>
+  if (elTotal) elTotal.textContent = total;
+  if (elRev) elRev.toLocaleString ? elRev.textContent = revenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : `R$ ${revenue.toFixed(2)}`;
+  if (elTop) elTop.textContent = topProc;
+}
+
+function renderAdminCatalog(procContainer) {
+  if (!procContainer) return;
+  procContainer.innerHTML = '';
+  proceduresData.forEach((proc, index) => {
+    const isActive = proc.active !== false;
+    const div = document.createElement('div');
+    div.className = `bg-obsidian border ${isActive ? 'border-white/10' : 'border-red-500/40 opacity-70'} p-4 rounded-2xl flex flex-col justify-between text-xs space-y-3`;
+    div.innerHTML = `
+      <div>
+        <div class="flex items-center justify-between">
+          <span class="px-2.5 py-0.5 rounded-full bg-white/5 text-gold text-[10px] font-semibold">${proc.category} • ⏱ ${proc.duration}</span>
+          <span class="text-[10px] font-bold ${isActive ? 'text-emerald-400' : 'text-red-400'}">${isActive ? '● Ativo no Site' : '✕ Oculto (Sem Estoque)'}</span>
         </div>
-      `;
-      procContainer.appendChild(div);
-    });
+        <p class="font-serif text-lg font-bold text-white mt-2">${proc.name}</p>
+        <p class="text-neutral-400 text-[11px] mt-1 line-clamp-2">${proc.description}</p>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-white/10">
+        <div class="flex items-center justify-between">
+          <span class="text-neutral-400 font-semibold">Valor (R$):</span>
+          <input type="text" id="price-${index}" value="${proc.price}" class="w-24 px-2.5 py-1 bg-charcoal border border-white/15 text-white rounded-lg text-right font-bold text-xs">
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button onclick="updatePrice(${index})" class="flex-1 py-2 bg-charcoal hover:bg-neutral-800 text-white border border-white/15 rounded-xl font-semibold transition-colors">Atualizar Preço</button>
+          <button onclick="toggleProcedureStatus(${index})" class="px-3 py-2 ${isActive ? 'bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30' : 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30'} rounded-xl font-semibold transition-colors">
+            ${isActive ? 'Ocultar' : 'Ativar'}
+          </button>
+          <button onclick="deleteProcedure(${index})" class="px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 rounded-xl font-semibold transition-colors" title="Excluir definitivo">🗑</button>
+        </div>
+      </div>
+    `;
+    procContainer.appendChild(div);
+  });
+}
+
+// Bloquear horário ou dia inteiro
+function handleBlockSlot(e) {
+  e.preventDefault();
+  const dateStr = document.getElementById('block-date').value;
+  const timeSlot = document.getElementById('block-time').value;
+
+  if (!dateStr) {
+    alert('Selecione uma data para o bloqueio.');
+    return;
   }
+
+  let blocked = JSON.parse(localStorage.getItem('vf_blocked_slots')) || {};
+  if (!blocked[dateStr]) {
+    blocked[dateStr] = [];
+  }
+
+  if (timeSlot === 'FULL') {
+    blocked[dateStr] = ['FULL'];
+  } else {
+    if (!blocked[dateStr].includes(timeSlot) && !blocked[dateStr].includes('FULL')) {
+      blocked[dateStr].push(timeSlot);
+    }
+  }
+
+  localStorage.setItem('vf_blocked_slots', JSON.stringify(blocked));
+  alert('Bloqueio realizado com sucesso na agenda!');
+  document.getElementById('block-slot-form').reset();
 }
 
 // Finalizar/Deletar agendamento atendido
@@ -354,7 +453,7 @@ function finalizeAppointment(docId) {
         console.error("Erro ao finalizar agendamento: ", error);
         alert("Erro ao finalizar atendimento.");
       });
-}
+  }
 }
 
 // Criar novo procedimento pelo painel admin

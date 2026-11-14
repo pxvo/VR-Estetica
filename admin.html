@@ -34,11 +34,11 @@
 <body class="bg-obsidian text-neutral-100 font-sans min-h-screen p-4 sm:p-8">
   <div class="max-w-6xl mx-auto">
     <!-- Cabeçalho -->
-    <header class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-10 pb-6 border-b border-white/10 gap-4">
+    <header class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 pb-6 border-b border-white/10 gap-4">
       <div>
         <span class="text-[10px] uppercase tracking-[0.3em] text-gold font-semibold">Área Restrita</span>
         <h1 class="font-serif text-3xl sm:text-4xl text-white mt-1">Painel da Proprietária</h1>
-        <p class="text-xs text-neutral-400 mt-1">Gerencie agendamentos e o catálogo de procedimentos em tempo real.</p>
+        <p class="text-xs text-neutral-400 mt-1">Gerencie agendamentos, estoque e bloqueios de agenda em tempo real.</p>
       </div>
       <a href="index.html" class="px-5 py-2.5 rounded-full bg-charcoal border border-white/10 hover:border-gold text-xs font-semibold text-neutral-300 hover:text-white transition-all shadow-lg">Ver Site Principal →</a>
     </header>
@@ -53,57 +53,118 @@
     </div>
 
     <!-- Conteúdo do Painel (Protegido) -->
-    <div id="admin-content" class="hidden space-y-10">
+    <div id="admin-content" class="hidden space-y-8">
       
-      <!-- Seção Superior: Novo Procedimento + Lista de Agendamentos -->
+      <!-- Relatório / Métricas Rápidas -->
+      <div class="grid sm:grid-cols-3 gap-4">
+        <div class="bg-charcoal border border-white/10 rounded-2xl p-5 shadow-lg">
+          <p class="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Total de Agendamentos</p>
+          <p id="stat-total-appointments" class="font-serif text-3xl text-white font-bold mt-1">0</p>
+          <span class="text-[10px] text-gold mt-1 block">Na fila de atendimento</span>
+        </div>
+        <div class="bg-charcoal border border-white/10 rounded-2xl p-5 shadow-lg">
+          <p class="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Faturamento Estimado</p>
+          <p id="stat-estimated-revenue" class="font-serif text-3xl text-emerald-400 font-bold mt-1">R$ 0,00</p>
+          <span class="text-[10px] text-neutral-400 mt-1 block">Com base nos agendamentos</span>
+        </div>
+        <div class="bg-charcoal border border-white/10 rounded-2xl p-5 shadow-lg">
+          <p class="text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">Procedimento Destaque</p>
+          <p id="stat-top-procedure" class="font-serif text-xl text-white font-semibold mt-1 truncate">Nenhum ainda</p>
+          <span class="text-[10px] text-neutral-400 mt-1 block">Mais solicitado na grade</span>
+        </div>
+      </div>
+
+      <!-- Seção Principal: Criar Procedimento + Agendamentos -->
       <div class="grid lg:grid-cols-12 gap-8">
         
-        <!-- Formulário: Criar Novo Procedimento -->
-        <div class="lg:col-span-5 bg-charcoal border border-white/10 rounded-3xl p-6 sm:p-8 shadow-xl">
-          <div class="flex items-center gap-3 mb-6 pb-4 border-b border-white/10">
-            <span class="text-xl">✨</span>
-            <div>
-              <h3 class="font-serif text-xl text-white">Criar Novo Procedimento</h3>
-              <p class="text-[11px] text-neutral-400">Adicione novos serviços ao catálogo do site.</p>
+        <!-- Formulário: Criar Novo Procedimento + Bloqueio de Agenda -->
+        <div class="lg:col-span-5 space-y-8">
+          
+          <!-- Criar Procedimento -->
+          <div class="bg-charcoal border border-white/10 rounded-3xl p-6 sm:p-8 shadow-xl">
+            <div class="flex items-center gap-3 mb-6 pb-4 border-b border-white/10">
+              <span class="text-xl">✨</span>
+              <div>
+                <h3 class="font-serif text-xl text-white">Criar Novo Procedimento</h3>
+                <p class="text-[11px] text-neutral-400">Adicione novos serviços ao catálogo do site.</p>
+              </div>
             </div>
+
+            <form id="new-procedure-form" onsubmit="handleCreateProcedure(event)" class="space-y-4 text-xs">
+              <div>
+                <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Nome do Procedimento *</label>
+                <input type="text" id="np-name" required placeholder="Ex: Limpeza de Pele Profunda" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-600 focus:outline-none focus:border-gold">
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Categoria *</label>
+                  <select id="np-category" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white focus:outline-none focus:border-gold">
+                    <option value="Facial">Facial</option>
+                    <option value="Corporal">Corporal</option>
+                    <option value="Harmonização">Harmonização</option>
+                    <option value="Profissional">Profissional</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Duração *</label>
+                  <input type="text" id="np-duration" required placeholder="Ex: 45 min" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-600 focus:outline-none focus:border-gold">
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Valor (R$) *</label>
+                <input type="text" id="np-price" required placeholder="Ex: R$ 350,00" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-600 focus:outline-none focus:border-gold">
+              </div>
+
+              <div>
+                <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Descrição Breve *</label>
+                <textarea id="np-desc" rows="2" required placeholder="Explicação rápida do procedimento..." class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-600 focus:outline-none focus:border-gold"></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-xl bg-gold hover:bg-gold-dark text-obsidian font-bold tracking-wide transition-all shadow-md mt-2">
+                Salvar e Publicar no Site
+              </button>
+            </form>
           </div>
 
-          <form id="new-procedure-form" onsubmit="handleCreateProcedure(event)" class="space-y-4 text-xs">
-            <div>
-              <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Nome do Procedimento *</label>
-              <input type="text" id="np-name" required placeholder="Ex: Limpeza de Pele Profunda" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-600 focus:outline-none focus:border-gold">
+          <!-- Bloqueio de Agenda / Folga -->
+          <div class="bg-charcoal border border-white/10 rounded-3xl p-6 sm:p-8 shadow-xl">
+            <div class="flex items-center gap-3 mb-6 pb-4 border-b border-white/10">
+              <span class="text-xl">🔒</span>
+              <div>
+                <h3 class="font-serif text-xl text-white">Bloquear Horário / Folga</h3>
+                <p class="text-[11px] text-neutral-400">Bloqueie dias de folga ou horários específicos.</p>
+              </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <form id="block-slot-form" onsubmit="handleBlockSlot(event)" class="space-y-4 text-xs">
               <div>
-                <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Categoria *</label>
-                <select id="np-category" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white focus:outline-none focus:border-gold">
-                  <option value="Facial">Facial</option>
-                  <option value="Corporal">Corporal</option>
-                  <option value="Harmonização">Harmonização</option>
-                  <option value="Profissional">Profissional</option>
+                <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Data do Bloqueio *</label>
+                <input type="date" id="block-date" required class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white focus:outline-none focus:border-gold">
+              </div>
+
+              <div>
+                <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Horário ou Dia Inteiro *</label>
+                <select id="block-time" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white focus:outline-none focus:border-gold">
+                  <option value="FULL">Bloquear o Dia Inteiro (Folga)</option>
+                  <option value="09:00">09:00</option>
+                  <option value="10:00">10:00</option>
+                  <option value="11:00">11:00</option>
+                  <option value="14:00">14:00</option>
+                  <option value="15:00">15:00</option>
+                  <option value="16:00">16:00</option>
+                  <option value="17:00">17:00</option>
+                  <option value="18:00">18:00</option>
                 </select>
               </div>
-              <div>
-                <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Duração *</label>
-                <input type="text" id="np-duration" required placeholder="Ex: 45 min" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-600 focus:outline-none focus:border-gold">
-              </div>
-            </div>
 
-            <div>
-              <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Valor (R$) *</label>
-              <input type="text" id="np-price" required placeholder="Ex: R$ 350,00" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-600 focus:outline-none focus:border-gold">
-            </div>
+              <button type="submit" class="w-full py-3 rounded-xl bg-red-600/30 hover:bg-red-600/40 border border-red-500/40 text-red-200 font-bold tracking-wide transition-all shadow-md mt-2">
+                Bloquear na Agenda
+              </button>
+            </form>
+          </div>
 
-            <div>
-              <label class="block text-neutral-400 uppercase tracking-wider mb-1.5 font-semibold">Descrição Breve *</label>
-              <textarea id="np-desc" rows="2" required placeholder="Explicação rápida do procedimento..." class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-600 focus:outline-none focus:border-gold"></textarea>
-            </div>
-
-            <button type="submit" class="w-full py-3 rounded-xl bg-gold hover:bg-gold-dark text-obsidian font-bold tracking-wide transition-all shadow-md mt-2">
-              Salvar e Publicar no Site
-            </button>
-          </form>
         </div>
 
         <!-- Lista de Agendamentos na Nuvem -->
@@ -119,7 +180,7 @@
             <span class="px-3 py-1 rounded-full bg-gold/10 text-gold text-[10px] font-bold">Live Data</span>
           </div>
 
-          <div id="admin-appointments-list" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+          <div id="admin-appointments-list" class="space-y-3 max-h-[700px] overflow-y-auto pr-1">
             <p class="text-xs text-neutral-400 text-center py-8">Carregando agendamentos...</p>
           </div>
         </div>
