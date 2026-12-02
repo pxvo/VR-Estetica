@@ -449,9 +449,48 @@ async function migrateLocal() { await action(async()=>{
  const apps=await db.collection('agendamentos').get(); for(const d of apps.docs){const a=d.data(); if(a.dateRaw && a.time) await db.collection('horarios').doc(a.dateRaw+'_'+a.time).set({dateRaw:a.dateRaw,time:a.time});}
  alert('Importação concluída. Confira o catálogo e os horários. Dados locais preservados.'); loadAdminData();
  }); }
+let unsubscribeBlocks = null;
+function watchAdminBlocks() {
+ const list = document.getElementById('admin-blocks-list');
+ if (!list) return;
+ if (unsubscribeBlocks) unsubscribeBlocks();
+ unsubscribeBlocks = db.collection('bloqueios').onSnapshot(snapshot => {
+   list.replaceChildren();
+   for (const doc of snapshot.docs.sort((a,b)=>a.id.localeCompare(b.id))) {
+     if (!/^\d{4}-\d{2}-\d{2}$/.test(doc.id) || !Array.isArray(doc.data().slots)) continue;
+     for (const slot of doc.data().slots) {
+       if (typeof slot !== 'string') continue;
+       const row = document.createElement('div');
+       row.className = 'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-obsidian p-3 text-xs';
+       const label = document.createElement('span');
+       label.textContent = doc.id.split('-').reverse().join('/') + ' • ' + (slot === 'FULL' ? 'Dia inteiro' : slot);
+       const button = document.createElement('button');
+       button.type = 'button'; button.textContent = 'Desbloquear';
+       button.className = 'px-3 py-2 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30';
+       button.onclick = async () => {
+         if (!confirm('Remover bloqueio de ' + label.textContent + '?')) return;
+         button.disabled = true;
+         await action(async () => {
+           if (firebase.auth().currentUser?.uid !== ADMIN_UID) throw Error('Acesso restrito');
+           const ref = db.collection('bloqueios').doc(doc.id);
+           await db.runTransaction(async tx => {
+             const current = await tx.get(ref);
+             if (!current.exists) return;
+             const remaining = (current.data().slots || []).filter(t => t !== slot);
+             if (remaining.length) tx.update(ref, {slots: remaining}); else tx.delete(ref);
+           });
+         });
+         button.disabled = false;
+       };
+       row.append(label,button); list.append(row);
+     }
+   }
+   if (!list.children.length) list.textContent = 'Nenhum bloqueio cadastrado.';
+ }, () => { list.textContent = 'Não foi possível carregar os bloqueios.'; });
+}
 function checkAdminLogin(){action(async()=>{await firebase.auth().signInWithEmailAndPassword(document.getElementById('admin-email').value.trim(),document.getElementById('admin-pass').value);});}
 document.addEventListener('DOMContentLoaded',()=>{
  db.collection('procedimentos').onSnapshot(snap=>{const select=document.getElementById('procedure-select'), old=select?.value; proceduresData=snap.docs.filter(d=>d.id!=='_config').map(d=>({...d.data(),id:d.id})); renderProcedures(); if(select && old)select.value=old; updateBookingCost(); if(firebase.auth().currentUser?.uid===ADMIN_UID)renderAdminCatalog(document.getElementById('admin-procedures-list'));},()=>{const grid=document.getElementById('procedures-grid');if(grid)grid.textContent='Catálogo indisponível. Tente novamente.';});
  renderReviews(); setupBookingSystem();
- if(document.getElementById('login-box'))firebase.auth().onAuthStateChanged(user=>{const ok=user?.uid===ADMIN_UID; document.getElementById('login-box').classList.toggle('hidden',ok);document.getElementById('admin-content').classList.toggle('hidden',!ok); if(ok){renderAdminCatalog(document.getElementById('admin-procedures-list'));loadAdminData();}else if(user){firebase.auth().signOut();alert('Conta não autorizada');}});
+ if(document.getElementById('login-box'))firebase.auth().onAuthStateChanged(user=>{const ok=user?.uid===ADMIN_UID; document.getElementById('login-box').classList.toggle('hidden',ok);document.getElementById('admin-content').classList.toggle('hidden',!ok); if(unsubscribeBlocks){unsubscribeBlocks();unsubscribeBlocks=null;} if(ok){watchAdminBlocks();renderAdminCatalog(document.getElementById('admin-procedures-list'));loadAdminData();}else if(user){firebase.auth().signOut();alert('Conta não autorizada');}});
 });
