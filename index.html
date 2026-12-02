@@ -12,6 +12,7 @@
   <!-- SDKs do Firebase -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -259,8 +260,22 @@
             <textarea id="patient-notes" rows="2" placeholder="Alguma dúvida ou preferência?" class="w-full px-4 py-3 rounded-xl bg-obsidian border border-white/15 text-white placeholder-neutral-500 text-sm focus:outline-none focus:border-gold transition-colors"></textarea>
           </div>
 
+          <div class="rounded-2xl border border-gold/30 bg-obsidian p-5 space-y-3 text-sm text-neutral-300">
+            <h3 class="font-serif text-2xl text-gold">Política de agendamento</h3>
+            <p>Taxa de reserva de <strong class="text-gold">R$ 50,00</strong>, descontada do valor do procedimento.</p>
+            <ul class="list-disc pl-5 space-y-2 text-xs leading-relaxed">
+              <li>Até duas remarcações; após isso, será cobrada nova taxa.</li>
+              <li>Em caso de desistência, não haverá reembolso.</li>
+              <li>Cancelamentos devem ser informados com pelo menos 24 horas de antecedência.</li>
+              <li>Cancelamentos fora do prazo ou ausências sem aviso serão considerados sessão realizada.</li>
+              <li>Atrasos acima de 15 minutos resultam no cancelamento automático do horário.</li>
+            </ul>
+            <p class="text-xs">Segunda a sexta: 14h às 19h. Sábado: 9h às 17h. Domingo: fechado.</p>
+            <label class="flex items-start gap-3 pt-3 border-t border-white/10 cursor-pointer"><input id="policy-accept" type="checkbox" required class="mt-1 accent-[#C5A467]"> <span>Li e concordo com a política de agendamento.</span></label>
+          </div>
+          <div id="booking-cost" aria-live="polite" class="rounded-xl bg-white/5 p-4 text-sm text-neutral-300">Selecione um procedimento para visualizar os valores.</div>
           <button type="submit" class="w-full py-4 rounded-xl bg-gold hover:bg-gold-dark text-obsidian font-bold text-sm tracking-wide transition-all shadow-lg shadow-gold/15">
-            Gerar Comprovante de Marcação
+            Solicitar Pré-Agendamento
           </button>
         </form>
 
@@ -269,11 +284,11 @@
             <div class="w-14 h-14 rounded-full bg-white/5 text-gold flex items-center justify-center mx-auto mb-4 font-serif text-2xl">VF</div>
             <h3 class="font-serif text-2xl text-white mb-2">Resumo da Marcação</h3>
             <p class="text-sm text-neutral-400 leading-relaxed">
-              Preencha os dados ao lado e clique em <strong class="text-neutral-200">Gerar Comprovante</strong> para emitir seu ticket de agendamento.
+              Preencha os dados ao lado e clique em <strong class="text-neutral-200">Solicitar Pré-Agendamento</strong> para emitir seu ticket de agendamento.
             </p>
             <div class="mt-6 pt-6 border-t border-white/10 text-left space-y-2 text-xs text-neutral-400">
               <p class="flex justify-between"><span>Local:</span> <span class="text-neutral-200">Boa Vista - Roraima</span></p>
-              <p class="flex justify-between"><span>WhatsApp:</span> <span class="text-neutral-200">(95) 9599169-4380</span></p>
+              <p class="flex justify-between"><span>WhatsApp:</span> <span class="text-neutral-200">(95) 99169-4380</span></p>
             </div>
           </div>
 
@@ -300,12 +315,18 @@
                 <span id="res-procedure" class="font-semibold text-sage-dark text-right"></span>
               </div>
               <div class="flex justify-between py-2 border-b border-neutral-200">
-                <span class="text-neutral-500">Valor Estimado (Demo)</span>
+                <span class="text-neutral-500">Valor do procedimento</span>
                 <span id="res-price" class="font-bold text-neutral-900"></span>
               </div>
               <div class="flex justify-between py-2 border-b border-neutral-200">
                 <span class="text-neutral-500">Data & Horário</span>
                 <span id="res-datetime" class="font-semibold text-neutral-900"></span>
+              </div>
+              <div class="rounded-xl bg-white border border-neutral-200 p-4 space-y-2 text-xs">
+                <p>Taxa de reserva: <strong>R$ 50,00</strong> (pagamento a combinar)</p>
+                <p id="res-balance"></p>
+                <p>Pré-agendamento sujeito à confirmação pelo WhatsApp. Este comprovante não confirma pagamento.</p>
+                <p>Política de agendamento aceita.</p>
               </div>
               <div id="res-notes-wrap" class="hidden py-2 border-b border-neutral-200">
                 <span class="text-neutral-500 block text-xs mb-1">Observações</span>
@@ -317,7 +338,7 @@
                   Enviar Agendamento no WhatsApp
                 </a>
                 <button type="button" id="new-booking-btn" class="w-full py-2.5 rounded-xl border border-neutral-300 hover:bg-neutral-100 text-neutral-700 font-medium text-xs transition-colors">
-                  Fazer Nova Simulação
+                  Fazer Novo Agendamento
                 </button>
               </div>
             </div>

@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function admin() { return request.auth != null && request.auth.uid == 'aFnd18KdU4fZwfIJUTNwzyTjQ2h2'; }
+  function slotPath(id) { return /databases/$(database)/documents/horarios/$(id); }
+  function appPath(id) { return /databases/$(database)/documents/agendamentos/$(id); }
+  function blockPath(day) { return /databases/$(database)/documents/bloqueios/$(day); }
+  match /procedimentos/{id} { allow read: if true; allow write: if admin(); }
+  match /bloqueios/{id} { allow read: if true; allow write: if admin(); }
+  match /horarios/{id} {
+   allow read: if true;
+   allow update, delete: if admin();
+   allow create: if admin() || (request.resource.data.keys().hasOnly(['dateRaw','time'])
+    && request.resource.data.dateRaw.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+    && request.resource.data.time.matches('(09|10|11|12|13|14|15|16|17|18):00')
+    && id == request.resource.data.dateRaw + '_' + request.resource.data.time
+    && (!exists(blockPath(request.resource.data.dateRaw)) || !get(blockPath(request.resource.data.dateRaw)).data.slots.hasAny(['FULL',request.resource.data.time]))
+    && !exists(appPath(id)) && existsAfter(appPath(id)));
+  }
+  match /agendamentos/{id} {
+   allow read, update, delete: if admin();
+   allow create: if admin() || (request.resource.data.keys().hasOnly(['policyAccepted','policyVersion','reservationFee','paymentStatus','protocol','name','phone','procedure','procedureId','price','date','time','notes','timestamp','dateRaw'])
+    && request.resource.data.policyAccepted == true && request.resource.data.reservationFee == 50 && request.resource.data.paymentStatus == 'pendente'
+    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 150
+    && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+    && request.resource.data.notes is string && request.resource.data.notes.size() <= 1000
+    && request.resource.data.procedureId is string
+    && get(/databases/$(database)/documents/procedimentos/$(request.resource.data.procedureId)).data.active == true
+    && request.resource.data.price == get(/databases/$(database)/documents/procedimentos/$(request.resource.data.procedureId)).data.price
+    && request.resource.data.procedure == get(/databases/$(database)/documents/procedimentos/$(request.resource.data.procedureId)).data.name
+    && !exists(slotPath(id)) && existsAfter(slotPath(id))
+    && getAfter(slotPath(id)).data.dateRaw == request.resource.data.dateRaw && getAfter(slotPath(id)).data.time == request.resource.data.time);
+  }
+ }
+}

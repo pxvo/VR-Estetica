@@ -16,14 +16,9 @@ if (!firebase.apps.length) {
 const db = firebase.firestore();
 
 // Catálogo de procedimentos
-let proceduresData = JSON.parse(localStorage.getItem('vf_procedures')) || [
-  { id: 'botox', category: 'Facial', name: 'Toxina Botulínica (Botox)', duration: '40 min', price: 'R$ 890,00', description: 'Suavização de linhas de expressão.', active: true },
-  { id: 'labios', category: 'Facial', name: 'Preenchimento Labial', duration: '50 min', price: 'R$ 1.150,00', description: 'Contorno, hidratação profunda e volume.', active: true },
-  { id: 'perfil', category: 'Harmonização', name: 'Perfiloplastia (Três Pontos)', duration: '60 min', price: 'R$ 2.400,00', description: 'Alinhamento estratégico entre nariz, lábio e queixo.', active: true },
-  { id: 'gluteo', category: 'Corporal', name: 'Protocolo Glúteo Max', duration: '50 min', price: 'R$ 650,00', description: 'Bioestimulação e firmeza para contorno glúteo.', active: true },
-  { id: 'emagrecimento', category: 'Corporal', name: 'Emagrecimento Saudável', duration: '45 min', price: 'R$ 480,00', description: 'Redução de medidas e metabolismo ativo.', active: true },
-  { id: 'mentoria', category: 'Profissional', name: 'Mentoria VIP Presencial', duration: '4 horas', price: 'R$ 1.800,00', description: 'Capacitação prática exclusiva.', active: true }
-];
+let proceduresData = [];
+const ADMIN_UID = 'aFnd18KdU4fZwfIJUTNwzyTjQ2h2';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const googleReviewsData = [
   { author: 'Fabiana Duarte', badge: 'Local Guide • 10 avaliações', time: '8 meses atrás', initial: 'F', avatarBg: 'bg-pink-700', text: 'Vanessa é super acolhedora, explica tudo com muita calma e o pós procedimento.' },
@@ -55,25 +50,26 @@ function renderProcedures() {
     card.innerHTML = `
       <div>
         <div class="flex items-center justify-between mb-4">
-          <span class="px-3 py-1 rounded-full bg-sage-light group-hover:bg-white/10 text-sage-dark group-hover:text-sage-light text-xs font-semibold">${proc.category}</span>
-          <span class="text-xs text-neutral-500 group-hover:text-neutral-400">⏱ ${proc.duration}</span>
+          <span class="px-3 py-1 rounded-full bg-sage-light group-hover:bg-white/10 text-sage-dark group-hover:text-sage-light text-xs font-semibold">${esc(proc.category)}</span>
+          <span class="text-xs text-neutral-500 group-hover:text-neutral-400">⏱ ${esc(proc.duration)}</span>
         </div>
-        <h3 class="font-serif text-2xl font-semibold text-neutral-900 group-hover:text-white transition-colors">${proc.name}</h3>
-        <p class="text-sm text-neutral-600 group-hover:text-neutral-300 mt-2.5 leading-relaxed">${proc.description}</p>
+        <h3 class="font-serif text-2xl font-semibold text-neutral-900 group-hover:text-white transition-colors">${esc(proc.name)}</h3>
+        <p class="text-sm text-neutral-600 group-hover:text-neutral-300 mt-2.5 leading-relaxed">${esc(proc.description)}</p>
       </div>
       <div class="mt-6 pt-5 border-t border-neutral-200 group-hover:border-white/10 flex items-center justify-between">
         <div>
           <span class="block text-[11px] uppercase tracking-wider text-neutral-400">Valor Ref.</span>
-          <span class="font-serif text-2xl font-bold text-neutral-900 group-hover:text-gold">${proc.price}</span>
+          <span class="font-serif text-2xl font-bold text-neutral-900 group-hover:text-gold">${esc(proc.price)}</span>
         </div>
-        <button type="button" onclick="selectProcedureForBooking('${proc.id}')" class="px-4 py-2 rounded-full bg-white group-hover:bg-gold text-neutral-900 text-xs font-semibold border border-neutral-200 transition-colors">Agendar →</button>
+        <button type="button" data-procedure="${esc(proc.id)}" class="px-4 py-2 rounded-full bg-white group-hover:bg-gold text-neutral-900 text-xs font-semibold border border-neutral-200 transition-colors">Agendar →</button>
       </div>
     `;
+    card.querySelector('button').addEventListener('click',()=>selectProcedureForBooking(proc.id));
     grid.appendChild(card);
 
     const option = document.createElement('option');
     option.value = proc.id;
-    option.textContent = `${proc.name} (${proc.price})`;
+    option.textContent = `${esc(proc.name)} (${esc(proc.price)})`;
     select.appendChild(option);
   });
 }
@@ -110,6 +106,8 @@ function selectProcedureForBooking(procId) {
   const select = document.getElementById('procedure-select');
   if (select) {
     select.value = procId;
+    updateBookingCost();
+    updateBookingCost();
     document.getElementById('agendamento').scrollIntoView({ behavior: 'smooth' });
   }
 }
@@ -117,42 +115,7 @@ function selectProcedureForBooking(procId) {
 // ============================================================================
 // GESTÃO DE HORÁRIOS, BLOQUEIOS E FIREBASE
 // ============================================================================
-function getBlockedSlotsForDate(dateStr) {
-  let blocked = JSON.parse(localStorage.getItem('vf_blocked_slots')) || {};
-  return blocked[dateStr] || [];
-}
-
-function getBookedSlotsForDate(dateStr, callback) {
-  db.collection("agendamentos")
-    .where("dateRaw", "==", dateStr)
-    .get()
-    .then((querySnapshot) => {
-      let bookedSlots = [];
-      querySnapshot.forEach((doc) => {
-        bookedSlots.push(doc.data().time);
-      });
-      if (callback) callback(bookedSlots);
-    })
-    .catch((error) => {
-      console.error("Erro ao buscar horários ocupados: ", error);
-      if (callback) callback([]);
-    });
-}
-
-function saveBookedSlot(dateStr, timeStr, appointmentData) {
-  appointmentData.dateRaw = dateStr;
-  db.collection("agendamentos")
-    .add(appointmentData)
-    .then(() => {
-      console.log("Agendamento sincronizado com sucesso na nuvem!");
-    })
-    .catch((error) => {
-      console.error("Erro ao salvar agendamento no Firebase: ", error);
-      alert("Houve um erro ao registrar o agendamento na nuvem. Verifique sua conexão.");
-    });
-}
-
-function renderTimeSlots(selectedDate) {
+async function renderTimeSlots(selectedDate) {
   const container = document.getElementById('time-slots-container');
   if (!container) return;
   container.innerHTML = '<p class="col-span-full text-xs text-neutral-400">Verificando horários disponíveis...</p>';
@@ -167,7 +130,13 @@ function renderTimeSlots(selectedDate) {
   }
 
   // Verifica se a data inteira está bloqueada (folga cadastrada pela admin)
-  const blockedList = getBlockedSlotsForDate(selectedDate);
+  let blockedList, bookedSlots;
+  try {
+    const [block, slots] = await Promise.all([db.collection('bloqueios').doc(selectedDate).get(), db.collection('horarios').where('dateRaw','==',selectedDate).get()]);
+    blockedList = block.data()?.slots || [];
+    bookedSlots = slots.docs.map(d => d.data().time);
+  } catch (e) { container.textContent = 'Não foi possível consultar a agenda. Tente novamente.'; return; }
+  if (document.getElementById('booking-date').value !== selectedDate) return;
   if (blockedList.includes('FULL')) {
     container.innerHTML = '<p class="col-span-full text-xs text-red-400 font-semibold">Data bloqueada pela administração (Folga).</p>';
     return;
@@ -176,13 +145,13 @@ function renderTimeSlots(selectedDate) {
   // Grade oficial: 09h-12h e 14h-19h
   const morningSlots = ['09:00', '10:00', '11:00'];
   const afternoonSlots = ['14:00', '15:00', '16:00', '17:00', '18:00'];
-  const allSlots = [...morningSlots, ...afternoonSlots];
+  const allSlots = dayOfWeek === 6 ? [...morningSlots, '12:00', '13:00', '14:00', '15:00', '16:00'] : afternoonSlots;
   
-  getBookedSlotsForDate(selectedDate, (bookedSlots) => {
+  {
     container.innerHTML = '';
 
     allSlots.forEach(time => {
-      const isBooked = bookedSlots.includes(time);
+      const isBooked = bookedSlots.includes(time) || `${selectedDate}T${time}` <= clinicNow();
       const isBlocked = blockedList.includes(time);
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -204,14 +173,33 @@ function renderTimeSlots(selectedDate) {
       }
       container.appendChild(btn);
     });
-  });
+  }
 }
 
+function clinicNow() {
+  const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'America/Boa_Vista', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date());
+  const v = Object.fromEntries(parts.map(p => [p.type,p.value]));
+  return `${v.year}-${v.month}-${v.day}T${v.hour}:${v.minute}`;
+}
+function balanceText(price) {
+  const match = String(price).match(/R\$\s*([\d.]+(?:,\d{2})?)/);
+  if (!match) return 'Saldo a confirmar com a clínica.';
+  const amount = Number(match[1].replace(/\./g,'').replace(',','.'));
+  if (!Number.isFinite(amount) || amount < 50) return 'Saldo a confirmar com a clínica.';
+  return 'Saldo após pagamento da taxa: ' + (/a partir/i.test(price) ? 'a partir de ' : '') + (amount-50).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}) + (/sessão/i.test(price) ? ' (sessão reservada)' : /área/i.test(price) ? ' (área reservada)' : '') + '. Valor final sujeito à avaliação.';
+}
+function updateBookingCost() {
+  const select = document.getElementById('procedure-select');
+  const box = document.getElementById('booking-cost');
+  if (!select || !box) return;
+  const proc = proceduresData.find(p => p.id === select.value);
+  box.textContent = proc ? `${esc(proc.name)} — ${esc(proc.price)}. Taxa de reserva: R$ 50,00. ${balanceText(proc.price)}` : 'Selecione um procedimento para visualizar os valores.';
+}
 function setupBookingSystem() {
   const dateInput = document.getElementById('booking-date');
   if (!dateInput) return;
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = clinicNow().slice(0, 10);
   dateInput.min = today;
   dateInput.value = today;
 
@@ -228,9 +216,10 @@ function setupBookingSystem() {
     });
   }
 
+  document.getElementById('procedure-select').addEventListener('change', updateBookingCost);
   const form = document.getElementById('booking-form');
   if (form) {
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const selectedTime = document.getElementById('selected-time').value;
       const dateRaw = dateInput.value;
@@ -246,15 +235,33 @@ function setupBookingSystem() {
       const notes = document.getElementById('patient-notes').value.trim();
       const proc = proceduresData.find(p => p.id === procId);
 
+      if (!proc || proc.active === false || !document.getElementById('policy-accept').checked || `${dateRaw}T${selectedTime}` <= clinicNow()) { alert('Confira o procedimento, horário e aceite das regras.'); return; }
       const [year, month, day] = dateRaw.split('-');
       const formattedDate = `${day}/${month}/${year}`;
       const protocol = `#VF-${Math.floor(1000 + Math.random() * 9000)}`;
 
       const appointmentData = {
-        protocol, name, phone, procedure: proc.name, price: proc.price, date: formattedDate, time: selectedTime, notes, timestamp: new Date().toISOString()
+        policyAccepted: true, policyVersion: "2026-12-02", reservationFee: 50, paymentStatus: "pendente", protocol, name, phone, procedure: proc.name, price: proc.price, date: formattedDate, time: selectedTime, notes, timestamp: new Date().toISOString()
       };
 
-      saveBookedSlot(dateRaw, selectedTime, appointmentData);
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      try {
+        const id = dateRaw + '_' + selectedTime;
+        const slot = db.collection('horarios').doc(id);
+        const app = db.collection('agendamentos').doc(id);
+        await db.runTransaction(async tx => {
+          const [occupied, block] = await Promise.all([tx.get(slot), tx.get(db.collection('bloqueios').doc(dateRaw))]);
+          if (occupied.exists || (block.data()?.slots || []).some(t => t === 'FULL' || t === selectedTime)) throw new Error('Horário indisponível.');
+          tx.set(slot, {dateRaw, time:selectedTime});
+          tx.set(app, {...appointmentData, dateRaw, procedureId:procId});
+        });
+      } catch (error) {
+        alert(error.message || 'Não foi possível registrar o agendamento.');
+        renderTimeSlots(dateInput.value);
+        return;
+      } finally { submit.disabled = false; }
+      document.getElementById('res-balance').textContent = balanceText(proc.price);
 
       document.getElementById('ticket-code').textContent = protocol;
       document.getElementById('res-name').textContent = name;
@@ -271,8 +278,9 @@ function setupBookingSystem() {
         notesWrap.classList.add('hidden');
       }
 
-      const message = `Olá, Vanessa Feitosa Estética! Gostaria de confirmar meu pré-agendamento:\n\n*Protocolo:* ${protocol}\n*Paciente:* ${name}\n*Procedimento:* ${proc.name} (${proc.price})\n*Data/Hora:* ${formattedDate} às ${selectedTime}${notes ? `\n*Obs:* ${notes}` : ''}`;
-      document.getElementById('whatsapp-confirm-btn').href = `https://wa.me/5595991694380?text=${encodeURIComponent(message)}`;
+      const message = `Olá, Vanessa Feitosa Estética! Gostaria de confirmar meu pré-agendamento:\n\n*Protocolo:* ${protocol}\n*Paciente:* ${name}\n*Procedimento:* ${esc(proc.name)} (${esc(proc.price)})\n*Data/Hora:* ${formattedDate} às ${selectedTime}${notes ? `\n*Obs:* ${notes}` : ''}`;
+      const policyMessage = `\n*Taxa de reserva:* R$ 50,00 (a combinar)\n${balanceText(proc.price)}\nLi e aceito a política de agendamento.`;
+      document.getElementById('whatsapp-confirm-btn').href = `https://wa.me/5595991694380?text=${encodeURIComponent(message + policyMessage)}`;
 
       document.getElementById('ticket-placeholder').classList.add('hidden');
       document.getElementById('ticket-result').classList.remove('hidden');
@@ -280,6 +288,7 @@ function setupBookingSystem() {
 
     document.getElementById('new-booking-btn').addEventListener('click', () => {
       form.reset();
+      updateBookingCost();
       dateInput.value = today;
       renderTimeSlots(today);
       document.getElementById('ticket-result').classList.add('hidden');
@@ -334,13 +343,14 @@ function loadAdminData() {
         const div = document.createElement('div');
         div.className = 'bg-obsidian border border-white/10 p-4 rounded-2xl text-xs space-y-2';
         div.innerHTML = `
-          <div class="flex justify-between font-bold text-gold"><span>${app.protocol}</span><span>${app.date} às ${app.time}</span></div>
-          <p class="text-white font-medium">Paciente: ${app.name} (${app.phone})</p>
-          <p class="text-neutral-300">Procedimento: ${app.procedure} - <strong class="text-emerald-400">${app.price}</strong></p>
-          ${app.notes ? `<p class="text-neutral-400 italic">Obs: ${app.notes}</p>` : ''}
+          <div class="flex justify-between font-bold text-gold"><span>${esc(app.protocol)}</span><span>${esc(app.date)} às ${esc(app.time)}</span></div>
+          <p class="text-white font-medium">Paciente: ${esc(app.name)} (${esc(app.phone)})</p>
+          <p class="text-neutral-300">Procedimento: ${esc(app.procedure)} - <strong class="text-emerald-400">${esc(app.price)}</strong></p>
+          ${app.policyAccepted ? `<p class="text-gold">Política aceita • Taxa R$ 50,00 (pagamento a verificar)</p>` : ''}
+          ${app.notes ? `<p class="text-neutral-400 italic">Obs: ${esc(app.notes)}</p>` : ''}
           <div class="pt-2 flex flex-wrap items-center gap-2">
-            <a href="https://wa.me/55${app.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${app.name}, aqui é da Vanessa Feitosa Estética! Recebemos seu agendamento (${app.protocol}) para ${app.date} às ${app.time}.`)}" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition-colors">Chamar no WhatsApp 💬</a>
-            <a href="https://wa.me/55${app.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${app.name}! Passando para confirmar seu agendamento (${app.procedure}) na Vanessa Feitosa Estética para ${app.date} às ${app.time}. Confirma presença? ✨`)}" target="_blank" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-semibold transition-colors">Confirmar Presença 📱</a>
+            <a href="https://wa.me/55${app.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${esc(app.name)}, aqui é da Vanessa Feitosa Estética! Recebemos seu agendamento (${esc(app.protocol)}) para ${esc(app.date)} às ${esc(app.time)}.`)}" target="_blank" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold transition-colors">Chamar no WhatsApp 💬</a>
+            <a href="https://wa.me/55${app.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá ${esc(app.name)}! Passando para confirmar seu agendamento (${esc(app.procedure)}) na Vanessa Feitosa Estética para ${esc(app.date)} às ${esc(app.time)}. Confirma presença? ✨`)}" target="_blank" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-semibold transition-colors">Confirmar Presença 📱</a>
             <button onclick="finalizeAppointment('${docId}')" class="px-3 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 rounded-xl font-semibold transition-colors">✓ Finalizar Atendimento</button>
           </div>
         `;
@@ -387,17 +397,17 @@ function renderAdminCatalog(procContainer) {
     div.innerHTML = `
       <div>
         <div class="flex items-center justify-between">
-          <span class="px-2.5 py-0.5 rounded-full bg-white/5 text-gold text-[10px] font-semibold">${proc.category} • ⏱ ${proc.duration}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-white/5 text-gold text-[10px] font-semibold">${esc(proc.category)} • ⏱ ${esc(proc.duration)}</span>
           <span class="text-[10px] font-bold ${isActive ? 'text-emerald-400' : 'text-red-400'}">${isActive ? '● Ativo no Site' : '✕ Oculto (Sem Estoque)'}</span>
         </div>
-        <p class="font-serif text-lg font-bold text-white mt-2">${proc.name}</p>
-        <p class="text-neutral-400 text-[11px] mt-1 line-clamp-2">${proc.description}</p>
+        <p class="font-serif text-lg font-bold text-white mt-2">${esc(proc.name)}</p>
+        <p class="text-neutral-400 text-[11px] mt-1 line-clamp-2">${esc(proc.description)}</p>
       </div>
 
       <div class="space-y-2 pt-2 border-t border-white/10">
         <div class="flex items-center justify-between">
           <span class="text-neutral-400 font-semibold">Valor (R$):</span>
-          <input type="text" id="price-${index}" value="${proc.price}" class="w-24 px-2.5 py-1 bg-charcoal border border-white/15 text-white rounded-lg text-right font-bold text-xs">
+          <input type="text" id="price-${index}" value="${esc(proc.price)}" class="w-24 px-2.5 py-1 bg-charcoal border border-white/15 text-white rounded-lg text-right font-bold text-xs">
         </div>
         <div class="flex items-center gap-2 pt-1">
           <button onclick="updatePrice(${index})" class="flex-1 py-2 bg-charcoal hover:bg-neutral-800 text-white border border-white/15 rounded-xl font-semibold transition-colors">Atualizar Preço</button>
@@ -413,96 +423,35 @@ function renderAdminCatalog(procContainer) {
 }
 
 // Bloquear horário ou dia inteiro
-function handleBlockSlot(e) {
-  e.preventDefault();
-  const dateStr = document.getElementById('block-date').value;
-  const timeSlot = document.getElementById('block-time').value;
-
-  if (!dateStr) {
-    alert('Selecione uma data para o bloqueio.');
-    return;
-  }
-
-  let blocked = JSON.parse(localStorage.getItem('vf_blocked_slots')) || {};
-  if (!blocked[dateStr]) {
-    blocked[dateStr] = [];
-  }
-
-  if (timeSlot === 'FULL') {
-    blocked[dateStr] = ['FULL'];
-  } else {
-    if (!blocked[dateStr].includes(timeSlot) && !blocked[dateStr].includes('FULL')) {
-      blocked[dateStr].push(timeSlot);
-    }
-  }
-
-  localStorage.setItem('vf_blocked_slots', JSON.stringify(blocked));
-  alert('Bloqueio realizado com sucesso na agenda!');
-  document.getElementById('block-slot-form').reset();
-}
-
-// Finalizar/Deletar agendamento atendido
-function finalizeAppointment(docId) {
-  if (confirm("Deseja finalizar este atendimento? O agendamento será concluído e o horário ficará liberado novamente.")) {
-    db.collection("agendamentos").doc(docId).delete()
-      .then(() => {
-        alert("Atendimento finalizado com sucesso!");
-        loadAdminData();
-      })
-      .catch((error) => {
-        console.error("Erro ao finalizar agendamento: ", error);
-        alert("Erro ao finalizar atendimento.");
-      });
-  }
-}
-
-// Criar novo procedimento pelo painel admin
-function handleCreateProcedure(e) {
-  e.preventDefault();
-  const name = document.getElementById('np-name').value.trim();
-  const category = document.getElementById('np-category').value;
-  const duration = document.getElementById('np-duration').value.trim();
-  const price = document.getElementById('np-price').value.trim();
-  const description = document.getElementById('np-desc').value.trim();
-  const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, '-');
-
-  const newProc = { id, category, name, duration, price, description, active: true };
-  proceduresData.push(newProc);
-  localStorage.setItem('vf_procedures', JSON.stringify(proceduresData));
-
-  document.getElementById('new-procedure-form').reset();
-  alert('Procedimento criado e publicado no site com sucesso!');
-  loadAdminData();
-}
-
-// Atualizar preço
-function updatePrice(index) {
-  const newPrice = document.getElementById(`price-${index}`).value;
-  proceduresData[index].price = newPrice;
-  localStorage.setItem('vf_procedures', JSON.stringify(proceduresData));
-  alert('Preço atualizado com sucesso!');
-  loadAdminData();
-}
-
-// Ocultar temporariamente (estoque) ou Ativar
-function toggleProcedureStatus(index) {
-  const current = proceduresData[index].active !== false;
-  proceduresData[index].active = !current;
-  localStorage.setItem('vf_procedures', JSON.stringify(proceduresData));
-  loadAdminData();
-}
-
-// Excluir procedimento
-function deleteProcedure(index) {
-  if (confirm(`Tem certeza que deseja excluir permanentemente o procedimento "${proceduresData[index].name}"?`)) {
-    proceduresData.splice(index, 1);
-    localStorage.setItem('vf_procedures', JSON.stringify(proceduresData));
-    loadAdminData();
-  }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  renderProcedures();
-  renderReviews();
-  setupBookingSystem();
+async function action(fn) { try { await fn(); } catch(e) { alert('Não foi possível concluir: ' + e.message); } }
+function handleBlockSlot(e) { e.preventDefault(); action(async()=>{
+ const date = document.getElementById('block-date').value, time = document.getElementById('block-time').value;
+ await db.collection('bloqueios').doc(date).set({slots:firebase.firestore.FieldValue.arrayUnion(time)},{merge:true}); alert('Bloqueio salvo.');
+}); }
+function finalizeAppointment(id) { if(confirm('Finalizar e liberar horário?')) action(async()=>{
+ const ref=db.collection('agendamentos').doc(id), doc=await ref.get(), a=doc.data(); if(!a)return;
+ const batch=db.batch(); batch.delete(ref); if(a.dateRaw && a.time) batch.delete(db.collection('horarios').doc(a.dateRaw+'_'+a.time)); await batch.commit(); loadAdminData();
+}); }
+function handleCreateProcedure(e) { e.preventDefault(); action(async()=>{
+ const val=k=>document.getElementById('np-'+k).value.trim(); const name=val('name');
+ const id=name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
+ const ref=db.collection('procedimentos').doc(id); await db.runTransaction(async tx=>{if((await tx.get(ref)).exists)throw Error('Procedimento já existe'); tx.set(ref,{id,name,category:val('category'),duration:val('duration'),price:val('price'),description:val('desc'),active:true});}); e.target.reset();
+}); }
+function updatePrice(i) { const p=proceduresData[i], price=document.getElementById('price-'+i).value.trim(); if(price) action(()=>db.collection('procedimentos').doc(p.id).update({price})); }
+function toggleProcedureStatus(i) { const p=proceduresData[i]; action(()=>db.collection('procedimentos').doc(p.id).update({active:p.active===false})); }
+function deleteProcedure(i) { const p=proceduresData[i]; if(confirm('Excluir '+p.name+'?')) action(()=>db.collection('procedimentos').doc(p.id).delete()); }
+async function migrateLocal() { await action(async()=>{
+ if(firebase.auth().currentUser?.uid!==ADMIN_UID)throw Error('Acesso restrito');
+ const local=JSON.parse(localStorage.getItem('vf_procedures')||'[]'); const blocks=JSON.parse(localStorage.getItem('vf_blocked_slots')||'{}');
+ if(!confirm('Importar '+local.length+' procedimentos locais e bloqueios, sem sobrescrever catálogo existente?'))return;
+ for(const p of local){ if(!p.id || p.id==='_config' || p.id.includes('/'))continue; const ref=db.collection('procedimentos').doc(p.id); await db.runTransaction(async tx=>{if(!(await tx.get(ref)).exists)tx.set(ref,p);}); }
+ for(const [date,slots] of Object.entries(blocks)) await db.collection('bloqueios').doc(date).set({slots:firebase.firestore.FieldValue.arrayUnion(...slots)},{merge:true});
+ const apps=await db.collection('agendamentos').get(); for(const d of apps.docs){const a=d.data(); if(a.dateRaw && a.time) await db.collection('horarios').doc(a.dateRaw+'_'+a.time).set({dateRaw:a.dateRaw,time:a.time});}
+ alert('Importação concluída. Confira o catálogo e os horários. Dados locais preservados.'); loadAdminData();
+ }); }
+function checkAdminLogin(){action(async()=>{await firebase.auth().signInWithEmailAndPassword(document.getElementById('admin-email').value.trim(),document.getElementById('admin-pass').value);});}
+document.addEventListener('DOMContentLoaded',()=>{
+ db.collection('procedimentos').onSnapshot(snap=>{const select=document.getElementById('procedure-select'), old=select?.value; proceduresData=snap.docs.filter(d=>d.id!=='_config').map(d=>({...d.data(),id:d.id})); renderProcedures(); if(select && old)select.value=old; updateBookingCost(); if(firebase.auth().currentUser?.uid===ADMIN_UID)renderAdminCatalog(document.getElementById('admin-procedures-list'));},()=>{const grid=document.getElementById('procedures-grid');if(grid)grid.textContent='Catálogo indisponível. Tente novamente.';});
+ renderReviews(); setupBookingSystem();
+ if(document.getElementById('login-box'))firebase.auth().onAuthStateChanged(user=>{const ok=user?.uid===ADMIN_UID; document.getElementById('login-box').classList.toggle('hidden',ok);document.getElementById('admin-content').classList.toggle('hidden',!ok); if(ok){renderAdminCatalog(document.getElementById('admin-procedures-list'));loadAdminData();}else if(user){firebase.auth().signOut();alert('Conta não autorizada');}});
 });

@@ -12,6 +12,7 @@
   <!-- SDKs do Firebase -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -49,12 +50,14 @@
       <div class="w-14 h-14 rounded-full bg-gold/10 text-gold flex items-center justify-center mx-auto mb-5 font-serif text-2xl border border-gold/30">VF</div>
       <h2 class="font-serif text-2xl text-white mb-2">Acesso Restrito</h2>
       <p class="text-xs text-neutral-400 mb-6">Digite a senha de administrador para gerenciar o sistema.</p>
+      <input type="email" id="admin-email" placeholder="E-mail administrativo" class="w-full px-4 py-3 rounded-xl bg-obsidian border border-white/15 mb-4">
       <input type="password" id="admin-pass" placeholder="Senha de acesso" class="w-full px-4 py-3.5 rounded-xl bg-obsidian border border-white/15 text-white text-sm mb-4 focus:outline-none focus:border-gold transition-colors">
       <button type="button" onclick="checkAdminLogin()" class="w-full py-3.5 rounded-xl bg-gold hover:bg-gold-dark text-obsidian font-bold text-sm tracking-wide transition-all shadow-lg shadow-gold/15">Entrar no Painel</button>
     </div>
 
     <!-- Conteúdo do Painel (Protegido) -->
     <div id="admin-content" class="hidden space-y-8">
+<button onclick="migrateLocal()" class="bg-gold text-black rounded-xl p-3">Migrar dados locais e horários antigos</button> <button onclick="firebase.auth().signOut()" class="border rounded-xl p-3">Sair</button>
       
       <!-- Relatório / Métricas Rápidas -->
       <div class="grid sm:grid-cols-3 gap-4">
@@ -152,6 +155,9 @@
                   <option value="09:00">09:00</option>
                   <option value="10:00">10:00</option>
                   <option value="11:00">11:00</option>
+<option value="12:00">12:00</option><option value="13:00">13:00</option>
+                  <option value="12:00">12:00</option>
+                  <option value="13:00">13:00</option>
                   <option value="14:00">14:00</option>
                   <option value="15:00">15:00</option>
                   <option value="16:00">16:00</option>
@@ -207,17 +213,6 @@
   </div>
 
   <script src="script.js"></script>
-  <script>
-    function checkAdminLogin() {
-      const pass = document.getElementById('admin-pass').value;
-      if (pass === 'admin123' || pass === 'vanessa123') {
-        document.getElementById('login-box').classList.add('hidden');
-        document.getElementById('admin-content').classList.remove('hidden');
-        loadAdminData();
-      } else {
-        alert('Senha incorreta!');
-      }
-    }
-  </script>
+
 </body>
 </html>
