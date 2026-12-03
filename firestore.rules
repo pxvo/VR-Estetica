@@ -12,7 +12,7 @@ service cloud.firestore {
    allow update, delete: if admin();
    allow create: if admin() || (request.resource.data.keys().hasOnly(['dateRaw','time'])
     && request.resource.data.dateRaw.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
-    && request.resource.data.time.matches('(09|10|11|12|13|14|15|16|17|18):00')
+    && request.resource.data.time.matches('(09|10|11|14|15|16|17|18|19):00')
     && id == request.resource.data.dateRaw + '_' + request.resource.data.time
     && (!exists(blockPath(request.resource.data.dateRaw)) || !get(blockPath(request.resource.data.dateRaw)).data.slots.hasAny(['FULL',request.resource.data.time]))
     && !exists(appPath(id)) && existsAfter(appPath(id)));

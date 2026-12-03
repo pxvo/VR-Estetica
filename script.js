@@ -115,6 +115,8 @@ function selectProcedureForBooking(procId) {
 // ============================================================================
 // GESTÃO DE HORÁRIOS, BLOQUEIOS E FIREBASE
 // ============================================================================
+const CLINIC_SLOTS = ['09:00','10:00','11:00','14:00','15:00','16:00','17:00','18:00','19:00'];
+function clinicOpen(date) { const day = new Date(date + 'T00:00:00').getDay(); return day >= 2 && day <= 6; }
 async function renderTimeSlots(selectedDate) {
   const container = document.getElementById('time-slots-container');
   if (!container) return;
@@ -124,8 +126,8 @@ async function renderTimeSlots(selectedDate) {
   // Verifica se é domingo (0 = Domingo) -> Domingo é folga geral
   const dateObj = new Date(selectedDate + 'T00:00:00');
   const dayOfWeek = dateObj.getDay();
-  if (dayOfWeek === 0) {
-    container.innerHTML = '<p class="col-span-full text-xs text-amber-400 font-semibold">Domingo: Clínica fechada (Folga).</p>';
+  if (!clinicOpen(selectedDate)) {
+    container.innerHTML = '<p class="col-span-full text-xs text-amber-400 font-semibold">Clínica fechada aos domingos e segundas-feiras.</p>';
     return;
   }
 
@@ -142,11 +144,8 @@ async function renderTimeSlots(selectedDate) {
     return;
   }
 
-  // Grade oficial: 09h-12h e 14h-19h
-  const morningSlots = ['09:00', '10:00', '11:00'];
-  const afternoonSlots = ['14:00', '15:00', '16:00', '17:00', '18:00'];
-  const allSlots = dayOfWeek === 6 ? [...morningSlots, '12:00', '13:00', '14:00', '15:00', '16:00'] : afternoonSlots;
-  
+  const allSlots = CLINIC_SLOTS;
+
   {
     container.innerHTML = '';
 
@@ -224,7 +223,7 @@ function setupBookingSystem() {
       const selectedTime = document.getElementById('selected-time').value;
       const dateRaw = dateInput.value;
 
-      if (!selectedTime) {
+      if (!CLINIC_SLOTS.includes(selectedTime) || !clinicOpen(dateRaw)) {
         alert('Por favor, selecione um horário disponível na grade.');
         return;
       }
