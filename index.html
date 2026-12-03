@@ -48,8 +48,9 @@
         </div>
       </a>
 
-      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-neutral-300">
+      <nav class="hidden lg:flex items-center gap-5 text-sm font-medium text-neutral-300">
         <a href="#filosofia" class="hover:text-gold transition-colors">Conceito</a>
+        <a href="#sobre-vanessa" class="hover:text-gold transition-colors">Sobre Vanessa</a>
         <a href="#procedimentos" class="hover:text-gold transition-colors">Procedimentos</a>
         <a href="#avaliacoes" class="hover:text-gold transition-colors">Avaliações Google</a>
         <a href="#agendamento" class="hover:text-gold transition-colors">Agendamento</a>
@@ -171,6 +172,32 @@
           <div class="w-11 h-11 rounded-xl bg-sage-light text-sage-dark flex items-center justify-center font-serif text-xl font-bold mb-5">03</div>
           <h3 class="font-serif text-2xl font-semibold text-neutral-900 mb-2">Atendimento Acolhedor</h3>
           <p class="text-sm text-neutral-600 leading-relaxed">Cada consulta é conduzida com escuta ativa, calma e transparência para alinhar expectativas reais.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sobre-vanessa" class="scroll-mt-24 py-20 lg:py-28 bg-obsidian text-white border-y border-gold/20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+      <div class="lg:col-span-5 space-y-5">
+        <span class="text-xs uppercase tracking-[0.25em] text-gold font-semibold">Quem está por trás da VF Estética</span>
+        <h2 class="font-serif text-4xl sm:text-5xl leading-tight">Conheça <span class="italic text-gold">Vanessa Feitosa</span></h2>
+        <p class="text-sage-light text-sm font-medium">Proprietária da Vanessa Feitosa Estética</p>
+        <p class="text-neutral-300 leading-relaxed">À frente da VF Estética, Vanessa Feitosa valoriza a beleza natural e o cuidado individualizado. Sua proposta é unir estética facial e corporal, acolhimento e atenção às necessidades de cada cliente.</p>
+        <p class="text-neutral-300 leading-relaxed">Conheça um pouco mais da Vanessa e da experiência que inspira o cuidado na VF Estética.</p>
+        <a href="#agendamento" class="inline-flex px-6 py-3 rounded-full bg-gold hover:bg-gold-dark text-obsidian text-sm font-semibold">Agende sua avaliação</a>
+      </div>
+      <div class="lg:col-span-7">
+        <div class="rounded-3xl overflow-hidden border border-gold/30 bg-charcoal shadow-2xl">
+          <video id="vanessa-video" class="block w-full aspect-video bg-black object-contain" controls muted playsinline preload="metadata" aria-label="Vídeo de apresentação de Vanessa Feitosa">
+            <source src="videos/vanessa.mp4" type="video/mp4">
+            Seu navegador não suporta a reprodução de vídeo.
+          </video>
+          <div class="px-4 sm:px-6 py-4 flex flex-wrap items-center gap-4 border-t border-white/10">
+            <button id="vanessa-sound" type="button" aria-pressed="false" class="rounded-full border border-gold/40 px-4 py-2 text-xs font-semibold text-gold">Ativar som</button>
+            <label class="flex items-center gap-2 text-xs text-neutral-300" for="vanessa-volume">Volume <input id="vanessa-volume" type="range" min="0" max="1" step="0.05" value="0.7" class="w-24 accent-[#C5A467]"></label>
+            <span class="text-xs text-neutral-400">Reprodução automática enquanto o vídeo estiver visível.</span>
+          </div>
         </div>
       </div>
     </div>
@@ -363,5 +390,6 @@
   </footer>
 
   <script src="script.js"></script>
+  <script src="vanessa-video.js"></script>
 </body>
 </html>
